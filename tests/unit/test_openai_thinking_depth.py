@@ -1,3 +1,5 @@
+import pytest
+
 from openakita.llm.capabilities import infer_capabilities
 from openakita.llm.providers.anthropic import AnthropicProvider
 from openakita.llm.providers.openai import OpenAIProvider
@@ -88,6 +90,21 @@ def test_generic_openai_compatible_max_does_not_leak_unsupported_effort():
 
     assert body["thinking"] == {"type": "enabled"}
     assert body["reasoning_effort"] == "high"
+
+
+@pytest.mark.parametrize("depth", ["low", "medium", "high", "xhigh", "max"])
+@pytest.mark.parametrize(
+    ("slug", "base_url"),
+    [("minimax-int", "https://api.minimax.io/v1"), ("custom", "https://api.minimaxi.com/v1")],
+)
+def test_minimax_flash_preserves_reasoning_effort(depth, slug, base_url):
+    provider = _provider(provider=slug, model="MiniMax-M3.1-Flash", base_url=base_url)
+
+    body = provider._build_request_body(_request(depth))
+
+    assert body["thinking"] == {"type": "adaptive"}
+    assert body["reasoning_effort"] == depth
+    assert "thinking_depth" not in body
 
 
 def test_minimax_m27_max_maps_top_level_thinking_depth_to_high():

@@ -955,6 +955,12 @@ class OpenAIProvider(LLMProvider):
             self.config.model,
         )
 
+        is_minimax_flash = self.config.model.lower() == "minimax-m3.1-flash" and (
+            self.config.provider in {"minimax", "minimax-cn", "minimax-int"}
+            or self.base_url.rstrip("/")
+            in {"https://api.minimax.io/v1", "https://api.minimaxi.com/v1"}
+        )
+
         # ── 本地端点检测 ──
         # Ollama / LM Studio 等本地推理引擎不支持 OpenAI 风格的
         # thinking: {"type": "enabled"} 嵌套参数，但 Ollama 0.9+ 支持
@@ -1051,6 +1057,14 @@ class OpenAIProvider(LLMProvider):
             else:
                 body.pop("reasoning", None)
 
+        elif is_minimax_flash and self.config.has_capability("thinking"):
+            body.pop("enable_thinking", None)
+            body.setdefault("thinking", {"type": "adaptive"})
+            depth = body.pop("thinking_depth", None)
+            effort = str(request.thinking_depth or depth or "").strip().lower()
+            if effort in {"low", "medium", "high", "xhigh", "max"}:
+                body["reasoning_effort"] = effort
+
         # OpenAI 兼容端点思考模式（火山引擎/DeepSeek/vLLM 等）
         #
         # 背景：
@@ -1084,7 +1098,7 @@ class OpenAIProvider(LLMProvider):
 
         # MiniMax accepts only low/medium/high for the top-level thinking_depth
         # field. OpenAkita's UI exposes "max"; clamp it at the provider boundary.
-        if is_minimax:
+        if is_minimax and not is_minimax_flash:
             depth = minimax_thinking_depth(request.thinking_depth or body.get("thinking_depth"))
             if depth:
                 body["thinking_depth"] = depth
