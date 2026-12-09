@@ -903,6 +903,7 @@ class OpenAIProvider(LLMProvider):
             enable_thinking=thinking_enabled,
             model=self.config.model,
             vision_available=_vision_available,
+            video_available=self.config.has_capability("video"),
         )
 
         body = {

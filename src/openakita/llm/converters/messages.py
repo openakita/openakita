@@ -163,6 +163,7 @@ def convert_messages_to_openai(
     *,
     model: str = "",
     vision_available: bool = True,
+    video_available: bool = False,
 ) -> list[dict]:
     """
     将内部消息格式转换为 OpenAI 格式
@@ -200,6 +201,7 @@ def convert_messages_to_openai(
             enable_thinking=enable_thinking,
             model=model,
             vision_available=vision_available,
+            video_available=video_available,
         )
         if converted:
             if isinstance(converted, list):
@@ -302,6 +304,7 @@ def _convert_single_message_to_openai(
     *,
     model: str = "",
     vision_available: bool = True,
+    video_available: bool = False,
 ) -> dict | list[dict] | None:
     """转换单条消息"""
     if isinstance(msg.content, str):
@@ -429,7 +432,8 @@ def _convert_single_message_to_openai(
         else:
             # user 消息，转换内容块（传递 provider 以正确处理视频）
             openai_content = convert_content_blocks_to_openai(
-                other_blocks, provider=provider, vision_available=vision_available
+                other_blocks, provider=provider, vision_available=vision_available,
+                video_available=video_available,
             )
             result.append(
                 {

@@ -376,6 +376,7 @@ def convert_content_blocks(
     provider: str = "openai",
     *,
     vision_available: bool = True,
+    video_available: bool = False,
 ) -> str | list[dict]:
     """
     统一内容块转换器（策略表分发 + 优雅降级）
@@ -422,7 +423,9 @@ def convert_content_blocks(
 
         elif isinstance(block, VideoBlock):
             converter = VIDEO_CONVERTERS.get(provider)
-            if converter:
+            if video_available and provider in {"minimax", "minimax-cn", "minimax-int"}:
+                result.append({"type": "video_url", "video_url": {"url": block.video.to_data_url()}})
+            elif converter:
                 result.append(converter(block.video))
             else:
                 result.append(_degrade_video(block))

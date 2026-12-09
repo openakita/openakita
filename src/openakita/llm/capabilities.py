@@ -493,6 +493,14 @@ MODEL_CAPABILITIES = {
         "glm-5": {"text": True, "vision": False, "video": False, "tools": True, "thinking": False},
     },
     "minimax": {
+        "minimax-m4": {
+            "text": True,
+            "vision": True,
+            "video": True,
+            "tools": True,
+            "thinking": True,
+            "thinking_only": True,
+        },
         # MiniMax 官方（不支持 /v1/models 端点）
         # M3 起原生多模态（图像/视频），thinking 可按请求开关
         "minimax-m3": {

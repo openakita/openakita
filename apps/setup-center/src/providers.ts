@@ -66,7 +66,7 @@ export function inferCapabilities(modelName: string, _providerSlug?: string | nu
   if (["qwen", "gpt", "claude", "deepseek", "kimi", "glm", "gemini", "moonshot", "minimax", "doubao"].some(kw => m.includes(kw))) caps.tools = true;
   if (m.includes("minimax") && m.includes("m2")) caps.thinking = true;
   // MiniMax M3 起原生多模态（图像/视频），且支持 thinking
-  if (m.includes("minimax") && m.includes("m3")) { caps.thinking = true; caps.vision = true; caps.video = true; }
+  if (m === "minimax-m4" || (m.includes("minimax") && m.includes("m3"))) { caps.thinking = true; caps.vision = true; caps.video = true; }
 
   return caps;
 }
