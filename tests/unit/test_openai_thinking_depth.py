@@ -2,7 +2,7 @@ from openakita.llm.capabilities import infer_capabilities
 from openakita.llm.providers.anthropic import AnthropicProvider
 from openakita.llm.providers.openai import OpenAIProvider
 from openakita.llm.providers.openai_responses import OpenAIResponsesProvider
-from openakita.llm.types import EndpointConfig, LLMRequest, Message
+from openakita.llm.types import EndpointConfig, LLMRequest, Message, VideoBlock, VideoContent
 
 
 def _request(depth: str) -> LLMRequest:
@@ -88,6 +88,23 @@ def test_generic_openai_compatible_max_does_not_leak_unsupported_effort():
 
     assert body["thinking"] == {"type": "enabled"}
     assert body["reasoning_effort"] == "high"
+
+
+def test_minimax_m4_video_uses_the_selected_endpoints_capability():
+    clip = VideoBlock(video=VideoContent.from_base64("Y2xpcA=="))
+    request = LLMRequest(messages=[Message(role="user", content=[clip])])
+    for region in ("minimax-cn", "minimax-int"):
+        provider = _provider(provider=region, model="MiniMax-M4", base_url="https://api.minimax.io/v1")
+        provider.config.capabilities = [
+            key for key, enabled in infer_capabilities("MiniMax-M4", "minimax").items() if enabled
+        ]
+        body = provider._build_request_body(request)
+        assert body["messages"][0]["content"] == [
+            {"type": "video_url", "video_url": {"url": "data:video/mp4;base64,Y2xpcA=="}}
+        ]
+        provider.config.capabilities.remove("video")
+        fallback = provider._build_request_body(request)
+        assert fallback["messages"][0]["content"][0]["type"] == "text"
 
 
 def test_minimax_m27_max_maps_top_level_thinking_depth_to_high():

@@ -61,6 +61,11 @@ class TestInferCapabilities:
         for key in ["text", "vision", "video", "tools", "thinking", "audio", "pdf"]:
             assert key in caps
 
+    def test_native_minimax_m4_supports_multimodal_input_and_always_reasons(self):
+        caps = infer_capabilities("MiniMax-M4", provider_slug="minimax")
+        assert caps["vision"] and caps["video"] and caps["tools"] and caps["thinking"]
+        assert is_thinking_only("MiniMax-M4", "minimax")
+
     def test_unknown_model_defaults(self):
         caps = infer_capabilities("totally-unknown-model-12345")
         assert caps["text"] is True
