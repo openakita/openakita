@@ -1,0 +1,11 @@
+{
+  "serverIdentifier": "health-vietnam",
+  "serverName": "Health Vietnam",
+  "serverDescription": "免费、无需 API Key 的越南医疗健康信息、WHO 医学计算器、ICD-10/WHO ATC 检索与 84k+ 医疗机构目录 MCP 服务",
+  "transport": "streamable_http",
+  "url": "https://healthvietnam.com/mcp",
+  "headers": {
+    "User-Agent": "OpenAkita (https://github.com/openakita/openakita)"
+  },
+  "autoConnect": false
+}
