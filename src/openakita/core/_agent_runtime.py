@@ -361,6 +361,9 @@ from ..runtime.desktop.attachments import (
 from ..runtime.desktop.attachments import (
     maybe_inline_local_image as _maybe_inline_local_image,
 )
+from ..runtime.desktop.attachments import (
+    maybe_inline_working_directory_image as _maybe_inline_working_directory_image,
+)
 
 # 上下文管理常量（部分迁移至 context_manager.py，压缩相关仍需就地定义）
 from ._context_runtime import CHARS_PER_TOKEN, CHUNK_MAX_TOKENS
@@ -5255,22 +5258,35 @@ class Agent:
                 )
 
                 if is_image:
-                    if _desk_has_vision and att_url:
-                        # 本地 /api/uploads/* URL 远端模型访问不到，先转 data URL
-                        _inlined = _maybe_inline_local_image(att_url, att_mime)
-                        _final_url = _inlined or att_url
-                        if _inlined is None and _LOCAL_UPLOAD_RE.match(att_url.strip()):
+                    if _desk_has_vision:
+                        workspace_image = (
+                            session is not None
+                            and att_local_path is not None
+                            and getattr(att, "source", None) == "working_directory"
+                        )
+                        image_url = None
+                        if att_url:
+                            # 本地 /api/uploads/* URL 远端模型访问不到，先转 data URL
+                            image_url = _maybe_inline_local_image(att_url, att_mime)
+                            if image_url is None and not _LOCAL_UPLOAD_RE.match(att_url.strip()):
+                                image_url = att_url
+                        elif workspace_image:
+                            image_url = _maybe_inline_working_directory_image(
+                                att_local_path, att_mime, session
+                            )
+
+                        if image_url:
+                            content_blocks.append(
+                                {"type": "image_url", "image_url": {"url": image_url}}
+                            )
+                        elif att_url or workspace_image:
                             _degraded_notices.append(
                                 f"[图片 {att_name} 体积过大或读取失败，已降级为文本，请缩小后重试]"
                             )
                         else:
-                            content_blocks.append(
-                                {"type": "image_url", "image_url": {"url": _final_url}}
+                            _degraded_notices.append(
+                                f"[图片 {att_name} 缺少可发送给模型的 URL，已降级为文本，请重新上传后重试]"
                             )
-                    elif _desk_has_vision:
-                        _degraded_notices.append(
-                            f"[图片 {att_name} 缺少可发送给模型的 URL，已降级为文本，请重新上传后重试]"
-                        )
                     else:
                         # 无 vision 端点：收集图片名/路径，循环后统一注入 no-vision 提示，
                         # 避免模型当作没有图片直接回答。

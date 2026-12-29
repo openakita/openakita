@@ -69,27 +69,51 @@ def maybe_inline_local_image(att_url: str, att_mime: str) -> str | None:
         upload_dir = get_upload_dir().resolve()
         filepath = (upload_dir / filename).resolve()
         filepath.relative_to(upload_dir)  # path-traversal guard
-        if not filepath.is_file():
-            return None
-        size = filepath.stat().st_size
-        if size > INLINE_IMAGE_MAX_BYTES:
-            logger.info(
-                "[InlineImage] skip %s: %.1f MB exceeds limit",
-                filename,
-                size / 1024 / 1024,
-            )
-            return None
-        mime = att_mime or ""
-        if not mime.startswith("image/"):
-            import mimetypes
-
-            mime = mimetypes.guess_type(str(filepath))[0] or "image/png"
-        data = filepath.read_bytes()
-        b64 = base64.b64encode(data).decode("ascii")
-        return f"data:{mime};base64,{b64}"
+        return _inline_image_file(filepath, att_mime)
     except Exception as exc:
         logger.warning("[InlineImage] failed to inline %s: %s", att_url, exc)
         return None
+
+
+def maybe_inline_working_directory_image(
+    local_path: str, att_mime: str, session: Any
+) -> str | None:
+    """Inline a resolved workspace attachment within its conversation directory."""
+    from ...core.working_directory import session_working_directory
+
+    try:
+        filepath = Path(local_path)
+        if not filepath.is_absolute():
+            return None
+        root = session_working_directory(session, require_available=True)
+        filepath = filepath.resolve(strict=True)
+        filepath.relative_to(root)
+        return _inline_image_file(filepath, att_mime)
+    except (OSError, RuntimeError, ValueError) as exc:
+        logger.warning("[InlineImage] failed to inline workspace image: %s", exc)
+        return None
+
+
+def _inline_image_file(filepath: Path, att_mime: str) -> str | None:
+    if not filepath.is_file():
+        return None
+    size = filepath.stat().st_size
+    if size > INLINE_IMAGE_MAX_BYTES:
+        logger.info(
+            "[InlineImage] skip %s: %.1f MB exceeds limit", filepath.name, size / 1024 / 1024
+        )
+        return None
+    with filepath.open("rb") as image_file:
+        data = image_file.read(INLINE_IMAGE_MAX_BYTES + 1)
+    if len(data) > INLINE_IMAGE_MAX_BYTES:
+        return None
+    mime = att_mime or ""
+    if not mime.startswith("image/"):
+        import mimetypes
+
+        mime = mimetypes.guess_type(str(filepath))[0] or "image/png"
+    b64 = base64.b64encode(data).decode("ascii")
+    return f"data:{mime};base64,{b64}"
 
 
 def safe_attachment_stem(filename: str) -> str:
