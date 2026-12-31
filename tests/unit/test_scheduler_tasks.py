@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from openakita.scheduler.executor import TaskExecutor
 from openakita.scheduler.task import (
@@ -471,6 +472,17 @@ class TestTriggers:
         next_run = trigger.get_next_run_time(last_run=datetime.now())
         assert next_run > datetime.now()
         assert (next_run - datetime.now()).total_seconds() < 3700  # ~60 min
+
+    def test_interval_advance_does_not_repeat_first_slot(self):
+        start = datetime(2026, 1, 1, 9)
+        trigger = IntervalTrigger(interval_minutes=1, start_time=start)
+        with patch("openakita.scheduler.triggers.datetime", wraps=datetime) as clock:
+            clock.now.return_value = start - timedelta(seconds=7)
+            assert trigger.get_next_run_time() == start
+            assert trigger.get_next_run_time(start) == start + timedelta(minutes=1)
+            # The scheduler passes a future lower bound after an early completion.
+            min_next = clock.now() + timedelta(seconds=25)
+            assert trigger.get_next_run_time(min_next) == start + timedelta(minutes=1)
 
     def test_cron_trigger_next_run(self):
         trigger = CronTrigger(cron_expression="0 8 * * *")
