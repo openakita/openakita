@@ -146,9 +146,6 @@ class IntervalTrigger(Trigger):
         # （调用方会把 last_run 设为本轮**完成时刻**），可避免每轮的执行耗时被
         # 叠加进下一次计划——即不再产生累积漂移。实测 60s 间隔曾漂移到 ~75s，
         # 根因就是"完成时刻 + interval"的锚点。
-        if now < self.start_time:
-            # start_time 还没到，返回 start_time
-            return self.start_time
 
         # last_run 在这里被当作"下界(floor)"而非锚点：
         # - 成功/推进路径会传入一个未来的 min_next（now + advance + 5），用于
@@ -158,6 +155,10 @@ class IntervalTrigger(Trigger):
         floor = now
         if last_run is not None and last_run > floor:
             floor = last_run
+
+        # 首个槽位也可能已被提前触发，只有它晚于下界时才能返回。
+        if floor < self.start_time:
+            return self.start_time
 
         elapsed = floor - self.start_time
         intervals_passed = int(elapsed.total_seconds() / self.interval.total_seconds())
